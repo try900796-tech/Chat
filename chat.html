@@ -1,0 +1,92 @@
+<?php
+require_once 'config.php';
+if (!isLoggedIn()) {
+    redirect('index.php');
+}
+
+$current_user_id = $_SESSION['user_id'];
+
+// Fetch user's friends (accepted friendships)
+$stmt = $pdo->prepare(
+    "SELECT u.user_id, u.username, u.last_seen 
+     FROM users u JOIN friends f ON (u.user_id = f.user2_id OR u.user_id = f.user1_id)
+     WHERE (f.user1_id = :user_id OR f.user2_id = :user_id)
+     AND f.status = 'accepted' AND u.user_id != :user_id
+     GROUP BY u.user_id ORDER BY u.username"
+);
+$stmt->execute(['user_id' => $current_user_id]);
+$friends = $stmt->fetchAll(PDO::FETCH_ASSOC);
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chat - <?php echo SITE_NAME; ?></title>
+    <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+    <div class="chat-container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h3><?php echo htmlspecialchars($_SESSION['username']); ?></h3>
+                <a href="logout.php" class="logout-btn" title="Logout">Logout</a>
+            </div>
+            <div class="sidebar-menu">
+                <a href="find_friend.php" class="menu-item">Find a Friend</a>
+            </div>
+            <div class="friend-list">
+                <h4>Friends</h4>
+                <ul id="friends-ul">
+                    <?php if (empty($friends)): ?>
+                        <li class="no-friends">No friends yet. Use "Find a Friend" to connect!</li>
+                    <?php else: ?>
+                        <?php foreach ($friends as $friend): ?>
+                            <li class="friend-item" data-userid="<?php echo $friend['user_id']; ?>" data-username="<?php echo htmlspecialchars($friend['username']); ?>">
+                                <div class="friend-info">
+                                    <span class="friend-name"><?php echo htmlspecialchars($friend['username']); ?></span>
+                                    <span class="friend-status" data-lastseen="<?php echo $friend['last_seen']; ?>">Offline</span>
+                                </div>
+                            </li>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </ul>
+            </div>
+             <div class="friend-suggestions">
+                <h4>Suggestions</h4>
+                <ul id="suggestions-ul">
+                    <!-- Suggestions will be loaded via JS -->
+                </ul>
+            </div>
+        </aside>
+
+        <!-- Main Chat Area -->
+        <main class="chat-area">
+            <div class="chat-header">
+                <h3 id="chat-with-username">Select a friend to start chatting</h3>
+            </div>
+            <div class="chat-messages" id="chat-messages">
+                <!-- Messages will be loaded here -->
+                <div class="welcome-message">
+                    <h2>Welcome to <?php echo SITE_NAME; ?>!</h2>
+                    <p>Click on a friend from the list on the left to view messages.</p>
+                </div>
+            </div>
+            <div class="chat-input-area" id="chat-input-container" style="display: none;">
+                <form id="message-form" enctype="multipart/form-data">
+                    <input type="hidden" id="receiver-id" name="receiver_id">
+                    <textarea name="message" id="message-input" placeholder="Type your message..." required></textarea>
+                    
+                    <label for="image-upload" class="image-upload-label">📷</label>
+                    <input type="file" name="image" id="image-upload" accept="image/*">
+                    
+                    <button type="submit">Send</button>
+                </form>
+            </div>
+        </main>
+    </div>
+
+    <script src="assets/js/main.js"></script>
+</body>
+</html>
